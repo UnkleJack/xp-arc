@@ -27,7 +27,7 @@ python3 -m crew report "My export"
 - It only reads them. It never changes, moves or deletes one.
 - Everything it makes goes in `~/.xparc-crew`: the database, the reports, and unpacked copies of archives. That folder can hold private material, so don't share it. To start over, delete it.
 - Downloaded code libraries and git history are counted as a group instead of listed one by one. The report shows each one.
-- Files that exist only in iCloud are reported, not downloaded.
+- Files that exist only in iCloud are counted but not downloaded. The report says how to download them.
 
 ## What it can't tell you
 

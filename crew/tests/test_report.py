@@ -1,5 +1,6 @@
 import csv
 
+from crew import scan
 from crew.prove import prove
 from crew.report import summary, write_report
 from crew.scan import scan_source
@@ -19,7 +20,7 @@ def test_report_says_what_happened(con, src, home):
     (src / "venv" / "x").write_text("x")
     page, text = report(con, src, home)
     html = page.read_text()
-    assert text.startswith("Every file is accounted for.\nThis covers what is in the folder. "
+    assert text.startswith("Every file is counted, but 1 couldn't be read or unpacked.\nThis covers what is in the folder. "
                            "It can't know what the old service left out.")
     for part in ("4 files found", "2 listed", "1 skipped by rule", "1 couldn't be read or unpacked",
                  "1 is an exact copy of another file"):
@@ -51,3 +52,19 @@ def test_csv_cells_cannot_run_as_formulas(con, src, home):
     with open(page.with_name("files.csv"), newline="", encoding="utf-8") as file:
         paths = {row["path"] for row in csv.DictReader(file)}
     assert paths == {"'=1+1", "'+a", "'-b", "'@c", "plain"}
+
+
+def test_headline_is_only_all_clear_when_everything_was_read(con, src, home):
+    (src / "a").write_text("a")
+    _, text = report(con, src, home)
+    assert text.startswith("Every file is accounted for.")
+    assert "Download Now" not in text
+
+
+def test_icloud_files_come_with_the_fix(con, src, home, monkeypatch):
+    (src / "a").write_text("a")
+    monkeypatch.setattr(scan, "is_in_icloud_only", lambda st: True)
+    page, text = report(con, src, home)
+    assert text.startswith("Every file is counted, but 1 couldn't be read or unpacked.")
+    for place in (text, page.read_text()):
+        assert "1 file is only in iCloud" in place and "Download Now" in place
