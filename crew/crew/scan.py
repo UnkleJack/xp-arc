@@ -13,6 +13,7 @@ from .rules import skip_reason
 
 BLOCK = 1024 * 1024
 COMMIT_EVERY = 200
+NOT_DOWNLOADED = "not downloaded from iCloud"
 SF_DATALESS = 0x40000000  # macOS: the contents are only in iCloud
 
 
@@ -145,7 +146,7 @@ class _Scan:
             if not stat.S_ISREG(before.st_mode):
                 raise ScanError("not a regular file")
             if is_in_icloud_only(before):
-                raise ScanError("not downloaded from iCloud")
+                raise ScanError(NOT_DOWNLOADED)
             old = self.known.get((container, relative))
             if old and old["sha256"] and (old["size"], old["modified_ns"]) == (size, modified):
                 sha256 = old["sha256"]

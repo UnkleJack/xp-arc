@@ -6,6 +6,7 @@ from html import escape
 from pathlib import Path
 
 from .prove import Proof
+from .scan import NOT_DOWNLOADED
 
 SHOWN = 500  # rows per table on the page; files.csv always has everything
 LIMIT_NOTE = "This covers what is in the folder. It can't know what the old service left out."
@@ -17,6 +18,8 @@ def _count(number: int, one: str, many: str) -> str:
 
 
 def _headline(proof: Proof) -> str:
+    if proof.balanced and proof.failed:
+        return f"Every file is counted, but {proof.failed:,} couldn't be read or unpacked."
     if proof.balanced:
         return "Every file is accounted for."
     if proof.problems:
@@ -40,9 +43,24 @@ def _facts(con: sqlite3.Connection, source_id: int, proof: Proof) -> list[str]:
     ]
 
 
+def _icloud_tip(con: sqlite3.Connection, source_id: int) -> str:
+    waiting = con.execute(
+        "SELECT count(*) FROM file WHERE source_id = ? AND status = 'failed' AND reason = ?",
+        (source_id, NOT_DOWNLOADED),
+    ).fetchone()[0]
+    if not waiting:
+        return ""
+    return (
+        _count(waiting, "file is", "files are") + " only in iCloud. In Finder, right-click the folder,"
+        " choose Download Now, wait for it to finish, then run the same command again."
+    )
+
+
 def summary(con: sqlite3.Connection, source_id: int, proof: Proof) -> str:
     lines = [_headline(proof), LIMIT_NOTE, ""]
     lines += [f"  {fact}" for fact in _facts(con, source_id, proof)]
+    if tip := _icloud_tip(con, source_id):
+        lines += ["", tip]
     return "\n".join(lines)
 
 
@@ -98,6 +116,7 @@ td, th {{ text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #8886
 <p>{escape(LIMIT_NOTE)}</p>
 <p>{escape(source['name'])}, from {escape(source['root'])}. Last read {escape(source['read_at'] or 'never')} (UTC).</p>
 <ul>{facts}</ul>
+<p>{escape(_icloud_tip(con, source_id))}</p>
 {_table("Not accounted for", problems)}
 {_table("Couldn't be read or unpacked", rows("status = 'failed'"))}
 {_table("Skipped by rule", rows("status = 'skipped'"))}
